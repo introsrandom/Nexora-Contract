@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+          enable-cache: true
+
+      - name: Instalar desde el lockfile
+        run: uv sync --locked --all-extras --all-packages
+
+      - name: Ruff (lint + formato)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy
+
+      - name: Pruebas con cobertura
+        run: uv run pytest --cov --cov-report=term-missing --cov-fail-under=85
+
+      - name: Aislamiento del núcleo
+        run: uv run python scripts/verify_isolation.py
+
+      - name: Licencias
+        run: uv run python scripts/check_licenses.py
+
+      - name: Contrato OpenAPI determinista
+        run: |
+          uv run python scripts/export_openapi.py
+          git diff --exit-code apps/api/openapi.json
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Cliente generado desde OpenAPI
+        run: |
+          npm run generate --workspace packages/api-client
+          git diff --exit-code packages/api-client/src/schema.d.ts
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint:web
+
+      - name: Pruebas
+        run: npm run test:web
+
+      - name: Build
+        run: npm run build:web
+
+  containers:
+    name: Contenedores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir imágenes
+        run: docker compose --profile tools build
+
+      - name: Verificar LibreOffice aislado
+        run: docker compose --profile tools run --rm office --version
+
+      - name: Arrancar API y web
+        run: docker compose up -d api web
+
+      - name: Comprobar API, web, proxy, CSP y fallback SPA
+        run: |
+          set -euo pipefail
+          trap 'docker compose logs --no-color' ERR
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health/ready > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health/ready > /dev/null
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/ > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/ > /dev/null
+
+          # SPA y fallback de rutas desconocidas
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'
+          curl -fsS http://127.0.0.1:8080/ruta-inexistente | grep -q 'id="root"'
+
+          # Proxy /api y cabecera de correlación
+          curl -fsS http://127.0.0.1:8080/api/v1/health/ready | grep -q '"status":"ok"'
+          curl -fsSI http://127.0.0.1:8080/api/v1/health/live | grep -qi '^x-request-id: '
+
+          # Cabeceras de seguridad de nginx
+          headers="$(curl -fsSI http://127.0.0.1:8080/)"
+          grep -qi '^content-security-policy:.*default-src' <<< "$headers"
+          grep -qi '^x-frame-options: DENY' <<< "$headers"
+          grep -qi '^x-content-type-options: nosniff' <<< "$headers"
+          grep -qi '^referrer-policy: strict-origin-when-cross-origin' <<< "$headers"

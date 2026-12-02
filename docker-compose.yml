@@ -1,0 +1,62 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NEXORA_ENVIRONMENT: local
+      NEXORA_STORAGE_ROOT: /data
+      NEXORA_CORS_ORIGINS: '["http://localhost:8080"]'
+    volumes:
+      - nexora_storage:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - app
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # Conversión aislada. En la Fase 0 solo se verifica que arranca:
+  #   docker compose --profile tools run --rm office --version
+  office:
+    profiles: ["tools"]
+    build:
+      context: ./infra/office
+    command: ["--version"]
+    networks:
+      - office_net
+
+networks:
+  app:
+  office_net:
+    internal: true
+
+volumes:
+  nexora_storage:
