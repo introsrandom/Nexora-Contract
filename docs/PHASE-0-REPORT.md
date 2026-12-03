@@ -1,7 +1,7 @@
 # Informe de la Fase 0 · Fundaciones
 
-- **Fecha:** 2026-12-02 (actualizado tras la auditoría de cierre)
-- **Estado:** implementada y verificada en local; **aprobada técnicamente**; cierre formal pendiente de la primera ejecución de CI
+- **Fecha:** 2026-12-03 (actualizado tras la primera ejecución del CI)
+- **Estado:** implementada y verificada en local (Python 3.11.18 y 3.15.2); **aprobada técnicamente**; el primer CI detectó dos fallos ya corregidos y el cierre formal queda pendiente de la re-ejecución
 - **Alcance autorizado:** exclusivamente Fase 0. No se ha escrito código de importación,
   detección, edición, generación ni exportación (Fases 1–4).
 
@@ -35,10 +35,9 @@ docker-compose.yml                api, web y office (perfil tools, red interna)
 uv.lock / package-lock.json       Resolución reproducible de Python y Node
 ```
 
-Lista completa: 97 archivos versionables (`git status --porcelain -uall`).
-El repositorio Git está inicializado en `main`, **sin commit**: no se ha configurado
-una identidad en nombre del usuario. Tampoco hay remoto, así que el CI aún no se ha
-ejecutado.
+Lista completa: 97 archivos versionados en el commit inicial `0097cbe`.
+Repositorio `main` publicado en `origin` (GitHub). El CI se ejecutó por primera vez
+el 2026-12-03 sobre ese commit (run `47004079538`).
 
 ---
 
@@ -92,9 +91,37 @@ Cada una cumple una función concreta en el código actual; no hay dependencias
 | Lint web | `npm run lint:web` | Sin errores |
 | Pruebas web | `npm run test:web` | **5 passed** (3 archivos) |
 | Build web | `npm run build:web` | OK; 334,87 kB JS (104,96 kB gzip), 19,37 kB CSS |
+| CI · job `web` | GitHub Actions run `47004079538` | ✅ `npm ci`, frescura, tipos, lint, 5 tests y build |
+| CI · backend 3.13 | ídem | ✅ 49 tests, cobertura 90,70 %, aislamiento, licencias y OpenAPI |
+| CI · backend 3.11 | ídem | ❌ 14 tests; **corregido** y verificado en local con CPython 3.11.18 |
+| CI · contenedores | ídem | ❌ comprobación web por `HEAD` (405); imágenes, LibreOffice y arranque OK; **corregido**, pendiente de re-ejecución |
 | API real | `uvicorn` + peticiones HTTP | `/live` 200, `/ready` 200, `/system/info` 200, 404 `application/problem+json` |
 | Navegador | Chromium del entorno | Sin errores de consola; datos reales en `/sistema` |
-| Docker | `docker compose build` + comprobaciones web | **No ejecutado en local**: Docker no está instalado. El CI ahora comprueba web, proxy, CSP y fallback SPA; pendiente de su primera ejecución |
+| Docker | CI de contenedores | Imágenes construidas, LibreOffice aislado y `api`/`web` arrancados. La comprobación de proxy/CSP/SPA usaba `HEAD` y se corrigió; pendiente de re-ejecución |
+
+### Primera ejecución real del CI (2026-12-03)
+
+Run [`47004079538`](https://github.com/introsrandom/Nexora-Contract/actions/runs/47004079538),
+commit `0097cbe`: **`failure`**. Encontró dos problemas reales que la ejecución local
+en Windows/Python 3.15 no podía ver.
+
+- **Web: success.** Valida en Linux `npm ci`, lockfile, frescura de `schema.d.ts`,
+  tipos, lint, 5 tests y build.
+- **Backend 3.13: success.** 49 tests, cobertura 90,70 %, Ruff, Mypy, aislamiento,
+  licencias y OpenAPI determinista.
+- **Backend 3.11: failure.** `NexoraError` usaba `super().__init__()` con
+  `@dataclass(slots=True)`; en 3.11 la clase se recrea y `super()` lanza
+  `TypeError: super(type, obj): obj must be an instance or subtype of type`.
+  Corregido con `Exception.__init__` explícito. Verificado con CPython 3.11.18:
+  49 passed, cobertura 90,70 %.
+- **Contenedores: failure.** La comprobación de cabeceras usaba `curl -I` (`HEAD`),
+  que devuelve 405 en las rutas FastAPI y hace que `curl -f` salga con código 22.
+  No era un fallo de nginx ni del contenedor. Corregido a `GET` con `-D -`;
+  `x-request-id` verificado con `TestClient`. Las imágenes, LibreOffice y el
+  arranque de `api`/`web` sí funcionaron.
+
+Las dos correcciones están aplicadas y verificadas en local. El cierre formal queda
+pendiente de la re-ejecución del CI.
 
 ### Desglose de cobertura
 
@@ -119,11 +146,13 @@ Documentadas aquí por requisito explícito. Ninguna cambia las decisiones aprob
 1. **Docker no verificado en local.** No hay Docker instalado. Se han escrito los
    tres Dockerfiles y el compose, y el CI incluye construcción de imágenes,
    arranque de LibreOffice aislado, comprobación de salud de la API y verificación
-   de la web (proxy, CSP y fallback SPA). Queda pendiente la primera ejecución real
-   en CI o en una máquina con Docker.
-2. **Python local 3.15; CI 3.11 y 3.13; contenedor 3.13.** El código declara
-   `>=3.11`. La compatibilidad con 3.11 se validará en CI; localmente no hay
-   intérprete 3.11 instalado.
+   de la web (proxy, CSP y fallback SPA). La primera ejecución real en CI construyó
+   las imágenes, ejecutó LibreOffice y arrancó `api` y `web`; la comprobación de la
+   web falló por usar `HEAD` (405), ya corregida y pendiente de re-ejecución.
+2. **Python local 3.15 y 3.11.18; CI 3.11 y 3.13; contenedor 3.13.** El código
+   declara `>=3.11`. La suite se ejecutó localmente con CPython 3.11.18 (49 pruebas,
+   cobertura 90,70 %) y 3.15.2. En 3.11 se detectó y corrigió `NexoraError`; 3.13
+   ya pasó en CI.
 3. **Tailwind 4 con tokens en CSS** (`@theme` en `src/styles/index.css`) en lugar
    de `tailwind.config.ts`. Es el mecanismo actual de Tailwind; cumple el objetivo
    de tokens centralizados sin archivo de configuración redundante.
@@ -155,7 +184,7 @@ Documentadas aquí por requisito explícito. Ninguna cambia las decisiones aprob
 | D-09 | Confirmar 30 días de gracia tras borrado | **Pendiente de confirmación**; implementado como valor por defecto de la política |
 | — | Dominio definitivo para las URLs de error | Pendiente |
 | — | Estrategia de fuentes para PDF (licencia y empaquetado) | Se decide en Fase 4 |
-| — | Verificación real de Docker y de Python 3.11 | Pendiente de CI |
+| — | Verificación real de Docker y de Python 3.11 | Docker: primera pasada en CI (corrección pendiente de re-ejecución). Python 3.11: verificado en local con 3.11.18 |
 
 ---
 
@@ -163,13 +192,15 @@ Documentadas aquí por requisito explícito. Ninguna cambia las decisiones aprob
 
 La Fase 0 está **terminada y verificada en local**, incluidas las correcciones de
 cierre (lockfile reproducible, cliente generado, TypeScript alineado y licencias
-estrictas). Siguen pendientes de la primera ejecución real del CI: Docker, la
-comprobación de la web y la compatibilidad con Python 3.11/3.13. No se ha iniciado
-ninguna funcionalidad de la Fase 1.
+estrictas). El primer CI real ya validó en Linux el job `web`, el backend 3.13 y la
+construcción de las tres imágenes; encontró dos fallos reales (compatibilidad de
+`NexoraError` con 3.11 y comprobación web por `HEAD`), ambos corregidos y
+verificados en local. Siguen pendientes de la re-ejecución del CI la comprobación
+web y el cierre formal de F-03/F-04. No se ha iniciado ninguna funcionalidad de la
+Fase 1.
 
-**Recomendación:** configurar el remoto, crear el primer commit y ejecutar el CI
-(requiere autorización) para cerrar las verificaciones pendientes y, con la
-aprobación explícita, comenzar la Fase 1 por el núcleo DOCX: validación de archivos,
-mapa de texto/runs y generación determinista con golden tests.
+**Recomendación:** publicar la corrección y re-ejecutar el CI para cerrar F-03/F-04;
+después, con la aprobación explícita del plan de Fase 1, comenzar por el núcleo DOCX:
+validación de archivos, mapa de texto/runs y generación determinista con golden tests.
 
 **No se comenzará la Fase 1 sin aprobación.**

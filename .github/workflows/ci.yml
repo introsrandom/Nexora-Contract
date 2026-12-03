@@ -123,10 +123,10 @@ jobs:
 
           # Proxy /api y cabecera de correlación
           curl -fsS http://127.0.0.1:8080/api/v1/health/ready | grep -q '"status":"ok"'
-          curl -fsSI http://127.0.0.1:8080/api/v1/health/live | grep -qi '^x-request-id: '
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8080/api/v1/health/live | grep -qi '^x-request-id: '
 
-          # Cabeceras de seguridad de nginx
-          headers="$(curl -fsSI http://127.0.0.1:8080/)"
+          # Cabeceras de seguridad de nginx (GET; HEAD no está garantizado por las rutas)
+          headers="$(curl -fsS -D - -o /dev/null http://127.0.0.1:8080/)"
           grep -qi '^content-security-policy:.*default-src' <<< "$headers"
           grep -qi '^x-frame-options: DENY' <<< "$headers"
           grep -qi '^x-content-type-options: nosniff' <<< "$headers"

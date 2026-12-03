@@ -60,7 +60,10 @@ class NexoraError(Exception):
     extra: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        super().__init__(f"{self.code}: {self.detail}")
+        # `super()` sin argumentos falla en Python 3.11 cuando el dataclass usa
+        # `slots=True`: la clase se recrea y la celda `__class__` deja de ser la
+        # del objeto. La llamada explícita es equivalente y funciona en 3.11+.
+        Exception.__init__(self, f"{self.code}: {self.detail}")
 
     def __str__(self) -> str:
         return f"{self.code}: {self.detail}"

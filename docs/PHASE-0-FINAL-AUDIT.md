@@ -3,7 +3,8 @@
 - **Fecha:** 2026-12-02
 - **Alcance:** auditar `docs/PHASE-0-REPORT.md` contra los archivos y la ejecución real, sin modificar código, arquitectura ni dependencias, sin instalar Docker, sin crear commits y sin iniciar la Fase 1.
 - **Veredicto original:** la aprobación técnica local se confirma (todas las comprobaciones locales reproducen sus resultados), pero **el cierre de la Fase 0 no puede declararse todavía**: el lockfile de Node estaba roto y, como consecuencia, 2 de los 3 jobs del CI fallarían de forma determinista.
-- **Actualización (2026-12-02):** F-01, F-05, F-06, F-07, F-08, F-09, F-10 y F-11 corregidos y verificados en local (ver §11). El cierre sigue pendiente de ejecutar CI/Docker (F-02, F-03, F-04) y de resolver la desalineación del roadmap (F-12).
+- **Actualización (2026-12-02):** F-01, F-05, F-06, F-07, F-08, F-09, F-10 y F-11 corregidos y verificados en local (ver §11).
+- **Actualización (2026-12-03):** el commit inicial `0097cbe` se publicó y el CI se ejecutó por primera vez (run `47004079538`). El job `web` y el backend 3.13 pasaron; el backend 3.11 y los contenedores fallaron por dos causas ya corregidas (compatibilidad de `NexoraError` con Python 3.11 y uso de `HEAD` en la comprobación web). Ver §11.5. El cierre formal sigue pendiente de la re-ejecución del CI (F-03/F-04); F-12 continúa abierto.
 - **Fase 1:** sigue bloqueada hasta cerrar las acciones P0 y contar con aprobación explícita.
 
 ---
@@ -18,10 +19,10 @@
 | Brechas de CI (corregidas/configuradas, §11) | **F-02**: no se comprueba la frescura de `schema.d.ts` · **F-03**: no se ejecuta el contenedor web |
 | Afirmaciones incorrectas (corregidas, §11) | «Resolución reproducible» de Node, «sin dependencias por si acaso», desglose de cobertura de `main`/`config`, estado «pendiente de aprobación» |
 | Afirmaciones ambiguas (corregidas, §11) | Recuentos de módulos y de componentes/páginas |
-| Docker | No instalado; no se ejecutó ningún comando Docker |
+| Docker | Ejecutado en CI: imágenes construidas, LibreOffice aislado y `api`/`web` arrancados. La verificación de proxy/CSP/SPA falló por usar `HEAD` y ya está corregida; pendiente de re-ejecución |
 | Cambios realizados por esta auditoría | Solo este documento; las correcciones posteriores se detallan en §11 |
 
-**Conclusión corta:** el producto local está sano; la cadena de verificación remota no está lista. La Fase 0 no está cerrada.
+**Conclusión corta:** el producto local está sano y el CI ya ejecuta la cadena completa. La primera pasada encontró dos fallos concretos y reproducibles, ya corregidos; el cierre formal queda pendiente de la re-ejecución.
 
 ---
 
@@ -394,9 +395,9 @@ La sección de Fase 0 aún menciona un servicio `worker`, `just dev`, una conver
 ### 11.3 Estado tras la corrección
 
 - **Resueltos y verificados en local:** F-01, F-05, F-06, F-07, F-08, F-09, F-10 y F-11.
-- **Configurados, pendientes de ejecución real:** F-02 y F-03.
-- **Abiertos:** F-04 (Docker/CI) y F-12 (decisión de documentación).
-- **No ejecutado:** GitHub Actions (sin commit ni remoto) y Docker (no instalado).
+- **Verificados en CI:** F-02 (job `web`) y F-04 parcialmente (construcción de imágenes, LibreOffice aislado y arranque de `api`/`web`).
+- **Corregidos tras la primera ejecución del CI y pendientes de re-ejecución:** compatibilidad de `NexoraError` con Python 3.11 y comprobación web basada en `HEAD` (F-03/F-04).
+- **Abiertos:** F-12 (decisión de documentación).
 - **Fase 1:** sigue bloqueada.
 
 ### 11.4 Evidencia de la corrección
@@ -416,7 +417,30 @@ uv lock --check                         → 43 paquetes (sin cambios)
 export_openapi.py (×2)                  → hash 28F87999… estable
 YAML (ci.yml, docker-compose.yml)       → parsea correctamente
 git status --porcelain -uall            → 97 archivos
+pytest (Python 3.11.18)                 → 49 passed; cobertura 90,70 %
+CI run 47004079538                      → web ✅ · backend 3.13 ✅ · backend 3.11 ❌ · contenedores ❌
 ```
+
+### 11.5 Primera ejecución real del CI (2026-12-03)
+
+**Run:** [`47004079538`](https://github.com/introsrandom/Nexora-Contract/actions/runs/47004079538) sobre el commit `0097cbe`. **Conclusión: `failure`.** El fallo fue útil: ejecutó por primera vez la cadena completa en Linux y encontró dos problemas reales que la verificación local en Windows/Python 3.15 no podía ver.
+
+| Job | Resultado | Detalle |
+|---|---|---|
+| `Web` | ✅ `success` | `npm ci` en Linux, frescura de `schema.d.ts`, tipos, lint, 5 tests y build |
+| `Backend (Python 3.13)` | ✅ `success` | Ruff, Mypy, 49 tests, cobertura, aislamiento, licencias y OpenAPI determinista |
+| `Backend (Python 3.11)` | ❌ `failure` | 14 tests fallaron al construir `NexoraError` |
+| `Contenedores` | ❌ `failure` | Imágenes, LibreOffice y arranque de `api`/`web` OK; falló la comprobación de cabeceras |
+
+**Causa 1 · Python 3.11: `dataclass(slots=True)` sobre `Exception`.**
+`NexoraError.__post_init__` usaba `super().__init__()`. En 3.11, `slots=True` recrea la clase y la celda `__class__` deja de coincidir con el objeto, provocando `TypeError: super(type, obj): obj must be an instance or subtype of type`. En 3.12+ funciona, por eso 3.13 y 3.15 pasaban. Corregido con `Exception.__init__(self, …)` explícito. Verificado con CPython 3.11.18: **49 passed, cobertura 90,70 %**.
+
+**Causa 2 · Contenedores: `HEAD` devuelve 405.**
+La comprobación usaba `curl -fsSI /api/v1/health/live`; las rutas FastAPI no aceptan `HEAD` (405), y `curl -f` sale con código 22. No era un fallo de nginx ni del contenedor. Corregido usando `GET` con volcado de cabeceras (`curl -fsS -D - -o /dev/null`). La cabecera `x-request-id` se verificó con `TestClient` sobre `GET`: presente y con el valor esperado.
+
+**Qué quedó demostrado con esta pasada:** el job `web` valida en Linux la instalación limpia y la frescura del cliente (F-02); el job de contenedores construyó las tres imágenes, ejecutó LibreOffice aislado y arrancó `api` y `web`. El fallo restante era de la propia comprobación, no de la aplicación.
+
+**Estado:** correcciones aplicadas y verificadas en local (Python 3.11.18 y 3.15.2). Pendiente re-ejecutar el CI para declarar el cierre formal de F-03/F-04.
 
 ---
 
