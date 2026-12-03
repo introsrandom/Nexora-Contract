@@ -4,8 +4,8 @@
 - **Alcance:** auditar `docs/PHASE-0-REPORT.md` contra los archivos y la ejecución real, sin modificar código, arquitectura ni dependencias, sin instalar Docker, sin crear commits y sin iniciar la Fase 1.
 - **Veredicto original:** la aprobación técnica local se confirma (todas las comprobaciones locales reproducen sus resultados), pero **el cierre de la Fase 0 no puede declararse todavía**: el lockfile de Node estaba roto y, como consecuencia, 2 de los 3 jobs del CI fallarían de forma determinista.
 - **Actualización (2026-12-02):** F-01, F-05, F-06, F-07, F-08, F-09, F-10 y F-11 corregidos y verificados en local (ver §11).
-- **Actualización (2026-12-03):** el commit inicial `0097cbe` se publicó y el CI se ejecutó por primera vez (run `47004079538`). El job `web` y el backend 3.13 pasaron; el backend 3.11 y los contenedores fallaron por dos causas ya corregidas (compatibilidad de `NexoraError` con Python 3.11 y uso de `HEAD` en la comprobación web). Ver §11.5. El cierre formal sigue pendiente de la re-ejecución del CI (F-03/F-04); F-12 continúa abierto.
-- **Fase 1:** sigue bloqueada hasta cerrar las acciones P0 y contar con aprobación explícita.
+- **Actualización (2026-12-03, cierre):** tras corregir los dos fallos y publicar `5f5069c`, el CI volvió a ejecutarse (run `47005055026`, nº 2) y **los cuatro jobs terminaron en `success`**. F-02, F-03 y F-04 quedan **cerrados**; la Fase 0 queda **formalmente cerrada**. F-12 sigue abierto por requerir decisión de producto. Ver §11.6.
+- **Fase 1:** no iniciada. Las acciones P0 están cerradas; el inicio requiere aprobación explícita del plan.
 
 ---
 
@@ -19,10 +19,10 @@
 | Brechas de CI (corregidas/configuradas, §11) | **F-02**: no se comprueba la frescura de `schema.d.ts` · **F-03**: no se ejecuta el contenedor web |
 | Afirmaciones incorrectas (corregidas, §11) | «Resolución reproducible» de Node, «sin dependencias por si acaso», desglose de cobertura de `main`/`config`, estado «pendiente de aprobación» |
 | Afirmaciones ambiguas (corregidas, §11) | Recuentos de módulos y de componentes/páginas |
-| Docker | Ejecutado en CI: imágenes construidas, LibreOffice aislado y `api`/`web` arrancados. La verificación de proxy/CSP/SPA falló por usar `HEAD` y ya está corregida; pendiente de re-ejecución |
+| Docker | **Verificado en CI** (run `47005055026`): imágenes construidas, LibreOffice aislado, `api`/`web` arrancados y proxy/CSP/cabeceras/fallback SPA comprobados en verde |
 | Cambios realizados por esta auditoría | Solo este documento; las correcciones posteriores se detallan en §11 |
 
-**Conclusión corta:** el producto local está sano y el CI ya ejecuta la cadena completa. La primera pasada encontró dos fallos concretos y reproducibles, ya corregidos; el cierre formal queda pendiente de la re-ejecución.
+**Conclusión corta:** el producto está sano y la cadena completa está verificada en CI. La primera pasada encontró dos fallos concretos y reproducibles, corregidos en `5f5069c` y confirmados por el run `47005055026`. La Fase 0 queda cerrada formalmente.
 
 ---
 
@@ -361,6 +361,8 @@ Pero el cierre exige algo más que el verde local: que otra máquina pueda recon
 
 Hasta entonces, la Fase 0 queda **aprobada técnicamente en local y pendiente de cierre formal**. La Fase 1 no comienza.
 
+> **Nota de cierre (2026-12-03):** los tres criterios se cumplen. `npm ci` es reproducible, los cuatro jobs del CI están en verde (run `47005055026`) y el diff se revisó; el estado final se documenta en §11.6.
+
 ---
 
 ## 11. Adenda de cierre (correcciones aplicadas)
@@ -395,10 +397,9 @@ La sección de Fase 0 aún menciona un servicio `worker`, `just dev`, una conver
 ### 11.3 Estado tras la corrección
 
 - **Resueltos y verificados en local:** F-01, F-05, F-06, F-07, F-08, F-09, F-10 y F-11.
-- **Verificados en CI:** F-02 (job `web`) y F-04 parcialmente (construcción de imágenes, LibreOffice aislado y arranque de `api`/`web`).
-- **Corregidos tras la primera ejecución del CI y pendientes de re-ejecución:** compatibilidad de `NexoraError` con Python 3.11 y comprobación web basada en `HEAD` (F-03/F-04).
+- **Verificados y cerrados en CI (run `47005055026`):** F-02 (job `web`), F-03 (contenedor web: proxy, `x-request-id`, CSP, cabeceras y fallback SPA) y F-04 (tres imágenes, LibreOffice aislado y arranque de `api`/`web`).
 - **Abiertos:** F-12 (decisión de documentación).
-- **Fase 1:** sigue bloqueada.
+- **Fase 0:** **cerrada formalmente**. **Fase 1:** sigue bloqueada hasta aprobación explícita.
 
 ### 11.4 Evidencia de la corrección
 
@@ -419,6 +420,7 @@ YAML (ci.yml, docker-compose.yml)       → parsea correctamente
 git status --porcelain -uall            → 97 archivos
 pytest (Python 3.11.18)                 → 49 passed; cobertura 90,70 %
 CI run 47004079538                      → web ✅ · backend 3.13 ✅ · backend 3.11 ❌ · contenedores ❌
+CI run 47005055026 (commit 5f5069c)     → web ✅ · backend 3.13 ✅ · backend 3.11 ✅ · contenedores ✅
 ```
 
 ### 11.5 Primera ejecución real del CI (2026-12-03)
@@ -440,7 +442,30 @@ La comprobación usaba `curl -fsSI /api/v1/health/live`; las rutas FastAPI no ac
 
 **Qué quedó demostrado con esta pasada:** el job `web` valida en Linux la instalación limpia y la frescura del cliente (F-02); el job de contenedores construyó las tres imágenes, ejecutó LibreOffice aislado y arrancó `api` y `web`. El fallo restante era de la propia comprobación, no de la aplicación.
 
-**Estado:** correcciones aplicadas y verificadas en local (Python 3.11.18 y 3.15.2). Pendiente re-ejecutar el CI para declarar el cierre formal de F-03/F-04.
+**Estado:** correcciones aplicadas y verificadas en local (Python 3.11.18 y 3.15.2). El cierre formal quedó confirmado por el run `47005055026` (§11.6).
+
+### 11.6 Cierre formal (2026-12-03)
+
+**Run:** [`47005055026`](https://github.com/introsrandom/Nexora-Contract/actions/runs/47005055026)
+— ejecución nº 2, evento `push`, commit `5f5069c`. **Conclusión: `success`.** Duración
+total 58 s (00:39:22–00:40:20 UTC).
+
+| Job | Resultado | Evidencia |
+|---|---|---|
+| `Backend (Python 3.11)` | ✅ | lockfile, Ruff, Mypy, 49 tests con cobertura, aislamiento, licencias y OpenAPI determinista |
+| `Backend (Python 3.13)` | ✅ | los mismos pasos |
+| `Web` | ✅ | `npm ci`, frescura de `schema.d.ts`, tipos, lint, 5 tests y build |
+| `Contenedores` | ✅ | tres imágenes, LibreOffice aislado, arranque de `api`/`web`, proxy `/api`, `x-request-id`, CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` y fallback SPA |
+
+**Hallazgos cerrados con evidencia remota:**
+
+- **F-02** — el paso de frescura del cliente generado se ejecuta en Linux y no detecta deriva.
+- **F-03** — el contenedor web se levanta y responde con las cabeceras y el fallback esperados.
+- **F-04** — los Dockerfiles se construyen, LibreOffice arranca aislado y `api`/`web` se comunican por la red interna.
+
+**Conclusión:** la Fase 0 queda **cerrada formalmente**. Único punto abierto: **F-12**
+(desalineación de `ROADMAP.md`), que requiere una decisión de producto y no afecta al
+código entregado. La Fase 1 no se inicia sin aprobación explícita.
 
 ---
 

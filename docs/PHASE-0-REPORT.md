@@ -1,7 +1,7 @@
 # Informe de la Fase 0 · Fundaciones
 
-- **Fecha:** 2026-12-03 (actualizado tras la primera ejecución del CI)
-- **Estado:** implementada y verificada en local (Python 3.11.18 y 3.15.2); **aprobada técnicamente**; el primer CI detectó dos fallos ya corregidos y el cierre formal queda pendiente de la re-ejecución
+- **Fecha:** 2026-12-03 (cierre formal tras el CI en verde)
+- **Estado:** **cerrada y aprobada**. Verificada en local (Python 3.11.18 y 3.15.2) y en CI (Linux, Python 3.11/3.13, web y contenedores); los cuatro jobs del run `47005055026` en `success`
 - **Alcance autorizado:** exclusivamente Fase 0. No se ha escrito código de importación,
   detección, edición, generación ni exportación (Fases 1–4).
 
@@ -91,13 +91,13 @@ Cada una cumple una función concreta en el código actual; no hay dependencias
 | Lint web | `npm run lint:web` | Sin errores |
 | Pruebas web | `npm run test:web` | **5 passed** (3 archivos) |
 | Build web | `npm run build:web` | OK; 334,87 kB JS (104,96 kB gzip), 19,37 kB CSS |
-| CI · job `web` | GitHub Actions run `47004079538` | ✅ `npm ci`, frescura, tipos, lint, 5 tests y build |
+| CI · job `web` | GitHub Actions run `47005055026` | ✅ `npm ci`, frescura, tipos, lint, 5 tests y build |
 | CI · backend 3.13 | ídem | ✅ 49 tests, cobertura 90,70 %, aislamiento, licencias y OpenAPI |
-| CI · backend 3.11 | ídem | ❌ 14 tests; **corregido** y verificado en local con CPython 3.11.18 |
-| CI · contenedores | ídem | ❌ comprobación web por `HEAD` (405); imágenes, LibreOffice y arranque OK; **corregido**, pendiente de re-ejecución |
+| CI · backend 3.11 | ídem | ✅ 49 tests, cobertura 90,70 %, aislamiento, licencias y OpenAPI |
+| CI · contenedores | ídem | ✅ imágenes, LibreOffice aislado, arranque, proxy `/api`, `x-request-id`, CSP, cabeceras y fallback SPA |
 | API real | `uvicorn` + peticiones HTTP | `/live` 200, `/ready` 200, `/system/info` 200, 404 `application/problem+json` |
 | Navegador | Chromium del entorno | Sin errores de consola; datos reales en `/sistema` |
-| Docker | CI de contenedores | Imágenes construidas, LibreOffice aislado y `api`/`web` arrancados. La comprobación de proxy/CSP/SPA usaba `HEAD` y se corrigió; pendiente de re-ejecución |
+| Docker | CI de contenedores (run `47005055026`) | ✅ tres imágenes construidas, LibreOffice aislado y `api`/`web` arrancados; proxy, CSP, cabeceras y SPA verificados |
 
 ### Primera ejecución real del CI (2026-12-03)
 
@@ -120,8 +120,26 @@ en Windows/Python 3.15 no podía ver.
   `x-request-id` verificado con `TestClient`. Las imágenes, LibreOffice y el
   arranque de `api`/`web` sí funcionaron.
 
-Las dos correcciones están aplicadas y verificadas en local. El cierre formal queda
-pendiente de la re-ejecución del CI.
+Las dos correcciones están aplicadas y verificadas en local. El cierre formal queda pendiente
+de la re-ejecución del CI.
+
+### Segunda ejecución del CI: cierre (2026-12-03)
+
+Run [`47005055026`](https://github.com/introsrandom/Nexora-Contract/actions/runs/47005055026)
+(nº 2, evento `push`), commit `5f5069c`: **`success`**. Los cuatro jobs terminaron en
+verde y cada paso relevante pasó:
+
+| Job | Resultado | Pasos verificados |
+|---|---|---|
+| `Backend (Python 3.11)` | ✅ | lockfile, Ruff, Mypy, tests con cobertura, aislamiento, licencias, OpenAPI determinista |
+| `Backend (Python 3.13)` | ✅ | los mismos pasos |
+| `Web` | ✅ | `npm ci`, frescura de `schema.d.ts`, tipos, lint, 5 tests, build |
+| `Contenedores` | ✅ | construcción de las tres imágenes, LibreOffice aislado, arranque de `api`/`web`, proxy `/api`, `x-request-id`, CSP, cabeceras y fallback SPA |
+
+Duración total: 58 s (00:39:22–00:40:20 UTC). Con esta pasada quedan **cerradas F-02,
+F-03 y F-04**, y la Fase 0 pasa a **cerrada formalmente**. F-12 (desalineación de
+`ROADMAP.md`) sigue abierto por requerir una decisión de producto y no afectar al
+código entregado.
 
 ### Desglose de cobertura
 
@@ -144,11 +162,10 @@ importar pero no tienen lógica que cubrir.
 Documentadas aquí por requisito explícito. Ninguna cambia las decisiones aprobadas.
 
 1. **Docker no verificado en local.** No hay Docker instalado. Se han escrito los
-   tres Dockerfiles y el compose, y el CI incluye construcción de imágenes,
-   arranque de LibreOffice aislado, comprobación de salud de la API y verificación
-   de la web (proxy, CSP y fallback SPA). La primera ejecución real en CI construyó
-   las imágenes, ejecutó LibreOffice y arrancó `api` y `web`; la comprobación de la
-   web falló por usar `HEAD` (405), ya corregida y pendiente de re-ejecución.
+   tres Dockerfiles y el compose, y el CI construye las imágenes, ejecuta
+   LibreOffice aislado, arranca `api` y `web` y verifica proxy, `x-request-id`, CSP,
+   cabeceras y fallback SPA. Todo ello quedó verde en el run `47005055026`; la
+   verificación es por tanto real en CI, no en la máquina de desarrollo.
 2. **Python local 3.15 y 3.11.18; CI 3.11 y 3.13; contenedor 3.13.** El código
    declara `>=3.11`. La suite se ejecutó localmente con CPython 3.11.18 (49 pruebas,
    cobertura 90,70 %) y 3.15.2. En 3.11 se detectó y corrigió `NexoraError`; 3.13
@@ -184,23 +201,19 @@ Documentadas aquí por requisito explícito. Ninguna cambia las decisiones aprob
 | D-09 | Confirmar 30 días de gracia tras borrado | **Pendiente de confirmación**; implementado como valor por defecto de la política |
 | — | Dominio definitivo para las URLs de error | Pendiente |
 | — | Estrategia de fuentes para PDF (licencia y empaquetado) | Se decide en Fase 4 |
-| — | Verificación real de Docker y de Python 3.11 | Docker: primera pasada en CI (corrección pendiente de re-ejecución). Python 3.11: verificado en local con 3.11.18 |
+| — | Verificación real de Docker y de Python 3.11 | **Verificada**: Docker y Python 3.11/3.13 en el CI `47005055026`; Python 3.11.18 también en local |
 
 ---
 
 ## 6. Estado y siguiente paso
 
-La Fase 0 está **terminada y verificada en local**, incluidas las correcciones de
-cierre (lockfile reproducible, cliente generado, TypeScript alineado y licencias
-estrictas). El primer CI real ya validó en Linux el job `web`, el backend 3.13 y la
-construcción de las tres imágenes; encontró dos fallos reales (compatibilidad de
-`NexoraError` con 3.11 y comprobación web por `HEAD`), ambos corregidos y
-verificados en local. Siguen pendientes de la re-ejecución del CI la comprobación
-web y el cierre formal de F-03/F-04. No se ha iniciado ninguna funcionalidad de la
-Fase 1.
+La Fase 0 está **cerrada**: verificada en local (Python 3.11.18 y 3.15.2) y en CI
+(run `47005055026`, cuatro jobs en verde). El primer CI real encontró dos fallos
+(compatibilidad de `NexoraError` con 3.11 y comprobación web por `HEAD`); ambos se
+corrigieron, se publicaron en `5f5069c` y quedaron confirmados por el segundo run.
+No se ha iniciado ninguna funcionalidad de la Fase 1.
 
-**Recomendación:** publicar la corrección y re-ejecutar el CI para cerrar F-03/F-04;
-después, con la aprobación explícita del plan de Fase 1, comenzar por el núcleo DOCX:
+**Recomendación:** aprobar el plan de Fase 1 y comenzar por el núcleo DOCX:
 validación de archivos, mapa de texto/runs y generación determinista con golden tests.
 
 **No se comenzará la Fase 1 sin aprobación.**

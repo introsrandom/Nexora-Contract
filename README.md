@@ -5,9 +5,10 @@
 Aplicación para crear contratos nuevos a partir de plantillas DOCX, sin alterar
 el documento original y sin reescribir cláusulas por su cuenta.
 
-**Estado actual: Fase 0 (Fundaciones).** No hay importación, detección de campos
-ni editor todavía. Lo que existe es la base técnica verificable: API, núcleo
-aislado, almacén inmutable, contrato OpenAPI, límites, retención y frontend.
+**Estado actual: Fase 0 (Fundaciones) cerrada.** No hay importación, detección de
+campos ni editor todavía. Lo que existe es la base técnica verificable: API, núcleo
+aislado, almacén inmutable, contrato OpenAPI, límites, retención y frontend. CI en
+verde (Python 3.11/3.13, web y contenedores).
 
 - Arquitectura: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Roadmap: [`ROADMAP.md`](ROADMAP.md)
