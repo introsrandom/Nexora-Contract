@@ -22,3 +22,9 @@ Las aprobadas el 2026-12-02 están marcadas como **Aceptada**.
 
 Las decisiones posteriores se añadirán como archivos nuevos. Una ADR aceptada
 solo cambia con otra ADR que la sustituya explícitamente.
+
+> **Decisiones D-10 y D-15 a D-20 (2026-12-03):** se registran en
+> [`docs/DECISIONS.md`](../DECISIONS.md), que resuelve su contexto, reglas y
+> consecuencias. No se crean ADR individuales para evitar duplicar el mismo
+> contenido; D-10 (ancla híbrida) y D-17/D-18 (rechazos) están desarrollados allí
+> con el detalle suficiente para implementarlos.

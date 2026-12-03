@@ -8,7 +8,8 @@ el documento original y sin reescribir cláusulas por su cuenta.
 **Estado actual: Fase 0 (Fundaciones) cerrada.** No hay importación, detección de
 campos ni editor todavía. Lo que existe es la base técnica verificable: API, núcleo
 aislado, almacén inmutable, contrato OpenAPI, límites, retención y frontend. CI en
-verde (Python 3.11/3.13, web y contenedores).
+verde (Python 3.11/3.13, web y contenedores). La **Fase 1A** (núcleo DOCX) está
+implementada y verificada; solo queda AC-14, pendiente del corpus real.
 
 - Arquitectura: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Roadmap: [`ROADMAP.md`](ROADMAP.md)
@@ -17,6 +18,9 @@ verde (Python 3.11/3.13, web y contenedores).
 - Decisiones: [`docs/adr/`](docs/adr/README.md)
 - Informe de la Fase 0: [`docs/PHASE-0-REPORT.md`](docs/PHASE-0-REPORT.md)
 - Auditoría y cierre: [`docs/PHASE-0-FINAL-AUDIT.md`](docs/PHASE-0-FINAL-AUDIT.md)
+- Decisiones: [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- Plan de la Fase 1A: [`docs/PHASE-1A-PLAN.md`](docs/PHASE-1A-PLAN.md)
+- Informe de la Fase 1A: [`docs/PHASE-1A-REPORT.md`](docs/PHASE-1A-REPORT.md)
 
 ## Estructura
 

@@ -33,4 +33,19 @@ de que el usuario suba un archivo.
 
 Los límites se aplican en tres capas: proxy (tamaño), API (tipo y tamaño) y
 parser (estructura profunda del archivo). En la Fase 0 solo están definidos y
-publicados; su aplicación efectiva llega con la importación (Fases 1–2).
+publicados; su aplicación efectiva llega con la importación (Fases 1A–2).
+
+## Documentos rechazados por su contenido
+
+Estos rechazos se aplican desde la Fase 1A y se anuncian antes de generar:
+
+| Situación | Motivo | Código previsto |
+|---|---|---|
+| Cambios registrados (`w:ins`/`w:del`) o control de cambios activo | El texto visible no coincide con el almacenado; aceptarlos cambiaría el documento sin autorización | `TRACKED_CHANGES_PRESENT` |
+| Documento protegido o con contraseña de apertura | No se puede editar con garantías y no se debe desproteger | `DOCUMENT_PROTECTED` |
+| Cifrado de archivo | No se puede leer sin la clave | `FILE_ENCRYPTED` |
+
+Los comentarios (`w:comment`) no se rechazan: se conservan y se listan como limitación.
+
+> Los tiempos de render y export (120 s) y las conversiones simultáneas (2) aplican a
+> partir de la Fase 1B, cuando exista conversión a PDF (D-15).

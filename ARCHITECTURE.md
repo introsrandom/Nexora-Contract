@@ -48,7 +48,7 @@ Tres principios no negociables:
 
 **Veredicto sobre el stack propuesto:** es adecuado. Se mantiene React + TypeScript + Tailwind + FastAPI + python-docx + SQLite. Se añaden tres piezas inevitables: **lxml** (edición OOXML real), **LibreOffice headless** (render y export PDF) y una **cola de trabajos en base de datos** (los documentos tardan segundos, no milisegundos). **PyMuPDF queda descartado por su licencia AGPL**; la extracción PDF usa alternativas BSD (`pdfplumber` + `pypdf`) — ver §6 y §19.
 
-**Decisiones aprobadas el 2026-12-02:** MVP local sin cuentas (D-01), sin PyMuPDF (D-02), DOCX como único formato editable y PDF como importación/exportación limitada (D-03), español inicial (D-06) y política de retención/eliminación segura incorporada (§15.4). Ver §2.4.
+**Decisiones aprobadas el 2026-12-02:** MVP local sin cuentas (D-01), sin PyMuPDF (D-02), DOCX como único formato editable y PDF como importación/exportación limitada (D-03), español inicial (D-06) y política de retención/eliminación segura incorporada (§15.4). Ver §2.4. El 2026-12-03 se aprobaron D-10 y D-15 a D-20 (§2.5).
 
 ---
 
@@ -93,6 +93,21 @@ Tres principios no negociables:
 | D-03 | **DOCX es el único formato editable.** PDF = importación limitada + exportación | No se promete conversión PDF→DOCX perfecta. La importación PDF produce un DOCX *normalizado* que exige revisión visual y se marca como tal. El PDF nunca se edita in-place |
 | D-06 | **Español inicial** | Textos de UI externalizados (`i18n` con locale `es`), sin traducciones adicionales todavía |
 | — | **Política de retención, eliminación segura y privacidad** | Ver §15.4: retención por tipo, borrado en dos pasos, purga física verificable, minimización y prohibición de egress |
+
+### 2.5 Decisiones aprobadas para la Fase 1 (2026-12-03)
+
+Aprobadas expresamente para cerrar la documentación de la Fase 0 y preparar la Fase 1A.
+El detalle —contexto, reglas de resolución y consecuencias— está en `docs/DECISIONS.md` §2.
+
+| ID | Decisión | Consecuencia en la arquitectura |
+|---|---|---|
+| D-10 | **Ancla híbrida**: `char_span` + `xpath` + `quote` + `paragraph_hash` | §10.2 y §13.2 localizan por carácter; el reanclaje exige coincidencia y, si es ambiguo, confirmación |
+| D-15 | **PDF diferido a la Fase 1B** | La Fase 1A no invoca LibreOffice ni convierte; §11 sigue vigente pero se implementa después |
+| D-16 | **Corpus real aportado más adelante** | AC-14 queda pendiente; H1 condicionado; no se declara precisión real sin corpus |
+| D-17 | **Rechazar cambios registrados** | §10.3: `w:ins`/`w:del` y control de cambios activo ⇒ rechazo, nunca aceptación automática |
+| D-18 | **Rechazar documentos protegidos** | §10.3: `w:documentProtection` o contraseña ⇒ rechazo; no se desprotege |
+| D-19 | **Preservar `docProps`** | §10.1 y §10.4: no se limpian autor, empresa ni propiedades; no se escriben fechas nuevas |
+| D-20 | **Segmentación de cláusulas en 1A** | §12.4 se implementa en la Fase 1A, con límites redefinibles |
 
 ---
 
@@ -561,8 +576,8 @@ POST /documents/{id}/generate
      ├─ verificar sha256 del original (si no coincide → abortar)
      ├─ copiar a tmp (nunca in-place)
      ├─ aplicar sustituciones preservando rPr/pPr
-     ├─ limpiar metadatos opcionales (autor, empresa, revisión)
-     ├─ recalcular campos/fechas si corresponde
+     ├─ preservar docProps íntegros (autor, empresa, propiedades) — D-19
+     ├─ no recalcular campos ni fechas: solo se sustituye lo confirmado por el usuario
      ├─ diff de cambios + limitaciones finales
      └─ guardar como nuevo output + hash
 [7] Exportación
@@ -591,17 +606,20 @@ Propiedades que se preservan por construcción: estilos de párrafo y carácter,
 | Content controls (`w:sdt`) | Se detectan como campos de alta confianza; se rellena `w:sdtContent` |
 | `MERGEFIELD` / campos de formulario | Se detectan; se rellena el resultado (`w:t`) conservando el campo |
 | Placeholders (`{{x}}`, `[X]`, `____`) | Detectados por reglas; el usuario confirma |
-| Cambios registrados (`w:ins`/`w:del`) | Se **rechaza** la plantilla con mensaje claro (“acepta los cambios antes de subirla”) |
-| Comentarios / control de cambios | Se conservan; se avisa de que el documento final puede contenerlos |
+| Cambios registrados (`w:ins`/`w:del`, movimientos) | Se **rechaza** la plantilla con mensaje claro (“acepta los cambios antes de subirla”) — **D-17** |
+| Comentarios (`w:comment`) | Se conservan; se avisa de que el documento final puede contenerlos. No son cambios registrados |
 | Cuadros de texto, SmartArt, gráficos, formas | Texto no editable de forma fiable → se listan como limitación; no se tocan |
 | Firmas digitales | Se invalidan al modificar → se avisa antes de generar (fuera de alcance legal) |
 | Fuentes no instaladas | Se detectan y se avisa; el PDF puede diferir |
-| Documento protegido/contraseña | Rechazo con instrucciones |
+| Documento protegido o con contraseña | Se **rechaza** con instrucciones; no se intenta desproteger — **D-18** |
 | `.doc` antiguo | Rechazo con instrucciones para convertirlo |
 
 ### 10.4 Determinismo
 
-Misma plantilla + mismos valores + misma `engine_version` ⇒ mismo DOCX (se fijan `docProps` volátiles: fechas de creación/modificación, `rsid` no se tocan). Esto permite tests *golden* y deduplicación por hash.
+Misma plantilla + mismos valores + misma `engine_version` ⇒ mismo DOCX. Los `rsid` no
+se tocan y **`docProps` se conserva tal cual** (D-19): no se vacían autor, empresa ni
+propiedades, y no se escriben fechas nuevas, de modo que el resultado no depende del
+reloj. Esto permite tests *golden* y deduplicación por hash.
 
 ---
 
@@ -704,6 +722,8 @@ Editar una cláusula es una acción explícita y auditada (`audit_events`), con 
 
 ```
 para cada cambio (campo o cláusula) ordenado por posición descendente:
+    resolver ancla híbrida (char_span + xpath + quote + hash) — D-10
+    si el ancla es ambigua o no se localiza: abortar el cambio y pedir confirmación
     localizar rango en el mapa de caracteres
     dividir runs en los límites
     sustituir texto preservando rPr del primer run
@@ -915,6 +935,11 @@ Todos los límites viven en configuración (`core/config`), se documentan en `do
 - 20–30 contratos anonimizados y sintéticos: compraventa, arrendamiento, prestación de servicios, confidencialidad, préstamo.
 - Casos límite deliberados: runs partidos, tablas anidadas, encabezados con campos, numeración multinivel, cuadros de texto, fuente faltante, PDF escaneado (1 página), PDF de 100 páginas, DOCX con cambios registrados.
 - Los fixtures se versionan; los documentos reales de usuarios **nunca** entran al repo.
+- Los **10 contratos reales anonimizados** que exige AC-14 se aportarán más adelante
+  (D-16). Mientras tanto, las métricas de 1A se obtienen con fixtures y se etiquetan
+  como tales; no se presentan como precisión en contratos reales.
+- Las pruebas de PDF (normalización, export y preview) corresponden a 1B y a la Fase 4
+  (D-15), no a 1A.
 
 ### 18.3 Puertas de calidad en CI
 
@@ -964,6 +989,9 @@ Todos los límites viven en configuración (`core/config`), se documentan en `do
 
 ## 21. Decisiones pendientes
 
+El **registro completo** —todas las decisiones, su resolución y su trazabilidad— está en
+`docs/DECISIONS.md`. Esta sección resume el estado en la vista de arquitectura.
+
 ### 21.1 Cerradas
 
 | ID | Decisión | Resolución | Fecha |
@@ -972,6 +1000,13 @@ Todos los límites viven en configuración (`core/config`), se documentan en `do
 | D-02 | Motor PDF | Sin PyMuPDF; `pdfplumber` + `pypdf` (BSD) | 2026-12-02 |
 | D-03 | Importación PDF en v1 | DOCX editable; PDF = importación limitada + exportación; sin promesa de conversión perfecta | 2026-12-02 |
 | D-06 | Idioma inicial | Español | 2026-12-02 |
+| D-10 | Formato interno de `anchor` | Ancla híbrida: `char_span` + `xpath` + `quote` + `paragraph_hash`; reanclaje con confirmación si es ambiguo | 2026-12-03 |
+| D-15 | Alcance de PDF en Fase 1 | Diferido a Fase 1B, con autorización separada | 2026-12-03 |
+| D-16 | Corpus de contratos reales | Se aportará después; AC-14 pendiente y no bloquea el código de 1A | 2026-12-03 |
+| D-17 | Cambios registrados | Rechazar el documento; nunca aceptarlos en silencio | 2026-12-03 |
+| D-18 | Documentos protegidos | Rechazar el documento; no intentar desproteger | 2026-12-03 |
+| D-19 | Metadatos `docProps` | Preservar íntegros; no limpiar ni escribir fechas nuevas | 2026-12-03 |
+| D-20 | Segmentación de cláusulas | Incluida en la Fase 1A | 2026-12-03 |
 
 ### 21.2 Abiertas
 
@@ -981,8 +1016,7 @@ Todos los límites viven en configuración (`core/config`), se documentan en `do
 | D-05 | Multiusuario/organizaciones | (a) Un usuario por cuenta; (b) equipos y roles | **(a)** al activar la etapa online, con `owner_id` ya presente | Etapa online |
 | D-07 | Despliegue | (a) VPS + Docker Compose; (b) PaaS gestionado | **(a)** por control de LibreOffice y coste | Fase 6 |
 | D-08 | OCR | (a) Tesseract local; (b) servicio cloud | **(a)** cuando se aborde; nunca sin consentimiento (NF-01) | Fase futura |
-| D-09 | Gracia tras borrado | (a) Purga inmediata; (b) 30 días recuperables | **(b)** con aviso claro y botón “eliminar definitivamente” | Fase 2 |
-| D-10 | Formato interno de `anchor` | (a) índices de carácter; (b) XPath OOXML; (c) ambos | **(c)**: carácter para editar, XPath para reanclar tras reanálisis | Fase 1 |
+| D-09 | Gracia tras borrado | (a) Purga inmediata; (b) 30 días recuperables | **(b)** con aviso claro y botón “eliminar definitivamente”; falta confirmación explícita | Fase 2 |
 
 ---
 
@@ -1017,4 +1051,5 @@ Todo ello con: tests en verde, aislamiento de `core` verificado, límites activo
 
 ---
 
-*Fin del documento. Las decisiones D-01 a D-10 y la aprobación de la Fase 1 se confirman con el responsable del producto antes de escribir código.*
+*Fin del documento. Las decisiones D-01 a D-20 están registradas en `docs/DECISIONS.md`.
+La implementación de la Fase 1A requiere autorización expresa.*

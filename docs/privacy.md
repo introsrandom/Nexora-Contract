@@ -53,6 +53,9 @@ pero impide regenerarlos. La interfaz debe advertirlo antes.
 ## Minimización y acceso
 
 - El nombre original del archivo es un metadato, nunca una ruta.
+- Los metadatos internos del documento (`docProps`) **se conservan** al generar: autor,
+  empresa, título y propiedades personalizadas no se limpian automáticamente (D-19).
+  Si en el futuro se ofrece limpieza, será una acción explícita y avisada.
 - La API escucha en `127.0.0.1` y no tiene autenticación en el MVP local (D-01).
   Exponerla en red exige activar autenticación primero.
 - Los logs redactan contenido, valores de campos, nombres de archivo y secretos.

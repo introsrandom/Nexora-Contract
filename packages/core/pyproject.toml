@@ -9,12 +9,17 @@ description = "Núcleo de procesamiento de NEXORA Contract (sin web, sin base de
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Proprietary" }
-dependencies = []
+dependencies = [
+  "lxml>=5.3",
+]
 
 [project.optional-dependencies]
 dev = [
+  "hypothesis>=6.115",
+  "lxml-stubs>=0.5",
   "pytest>=8.3",
   "pytest-cov>=6.0",
+  "python-docx>=1.1.2",
 ]
 
 [tool.hatch.build.targets.wheel]
